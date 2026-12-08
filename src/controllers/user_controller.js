@@ -1,5 +1,6 @@
 const User = require('../models/User.js');
 const bcrypt = require('bcrypt');
+const { request, response } = require('express');
 const jwt = require('jsonwebtoken');
 
 require('dotenv').config();
@@ -103,4 +104,25 @@ const Login = async(request , response)=>
     });
 }
 }
-module.exports =  {Register , Login}
+
+
+const get_profile  = async(request, response)=>
+{
+    try {
+        const  find_user = await User.findById(request.user.id).select('-password');
+        if(!find_user)
+            return  response.status(404).json({message:"user not found"});
+
+        return response.status(200).json({
+            success: true,
+            find_user
+        });
+        
+    } catch (error)
+    {
+     return response.status(500).json({
+            message: "Server error"
+        });   
+    }
+} 
+module.exports =  {Register , Login, get_profile}
