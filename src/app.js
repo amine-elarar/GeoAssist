@@ -1,7 +1,8 @@
 const   express =require('express');
 const  cors =  require('cors')
 
-
+// const  user_route = require('./routes/use_Route.js');
+const auth_route = require('./routes/auth_route.js');
 const app =  express();
 
 
@@ -9,7 +10,9 @@ const app =  express();
 app.use(express.json());
 app.use(cors());
 
-const  test_Route  =  require('./routes/testRoute.js');
-app.use('/api',  test_Route);
+// const  test_Route  =  require('./routes/testRoute.js');
+// app.use('/api',  test_Route);
+
+app.use('/api/auth', auth_route);
 
 module.exports  = app;
