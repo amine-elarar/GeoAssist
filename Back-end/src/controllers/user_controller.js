@@ -10,13 +10,6 @@ const  Register =  async(request, response)=>
     try 
     {
         const  {name, email, password , role} = request.body;
-        
-        // check if   inputs  is empty;
-          
-        const error = [];
-
-        if (!name || !email || !password  || !role) 
-            return response.status(400).json({ message: "All fields are required"});
 
         const  ckeck_email =  await  User.findOne({email});
         if(ckeck_email)
@@ -56,11 +49,6 @@ const Login = async(request , response)=>
     try
     {
         const {email,password} = request.body;
-        if(!email || !password)
-        {
-            return response.status(400).json({message: "email and pass is required"})
-                
-        } 
         const  user = await User.findOne({email}) ;
         if(!user)
         {   
