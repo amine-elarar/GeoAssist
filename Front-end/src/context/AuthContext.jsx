@@ -1,46 +1,88 @@
+/* eslint-disable react-refresh/only-export-components */
+import { createContext, useContext, useEffect, useState } from 'react';
+import { getMeApi } from '../services/auth/api';
 
-import { createContext, useState } from 'react';
-
-export const AuthContext = createContext();
+export const AuthContext = createContext(null);
 
 export const AuthProvider = ({ children }) => {
+  const [user, setUser] = useState(null);
+  const [token, setToken] = useState(() => localStorage.getItem('token'));
+  const [isLoading, setIsLoading] = useState(() => Boolean(localStorage.getItem('token')));
 
-    const [user, setUser] = useState(null);
-    const [token, setToken] = useState(localStorage.getItem('token'));
+  useEffect(() => {
+    let isMounted = true;
 
-    const login = async (token, user ) => {
+    const restoreSession = async () => {
+      if (!token) {
+        if (isMounted) setIsLoading(false);
+        return;
+      }
 
-     
+      if (user) {
+        if (isMounted) setIsLoading(false);
+        return;
+      }
 
-        localStorage.setItem('token', token);
+      try {
+        const data = await getMeApi();
+        const profile = data?.find_user;
 
-        setToken(token);
-        setUser(user);
-    };
-
-    const logout = () => {
+        if (isMounted && profile) {
+          setUser({
+            id: profile._id || profile.id,
+            name: profile.name,
+            email: profile.email,
+            role: profile.role,
+          });
+        }
+      } catch {
         localStorage.removeItem('token');
-        setToken(null);
-        setUser(null);
+        if (isMounted) {
+          setToken(null);
+          setUser(null);
+        }
+      } finally {
+        if (isMounted) setIsLoading(false);
+      }
     };
 
-    return (
-        <AuthContext.Provider value={{
-            user,
-            token,
-            login,
-            logout
-            
-        }}>
-            {children}
-        </AuthContext.Provider>
-    );
+    restoreSession();
+
+    return () => {
+      isMounted = false;
+    };
+  }, [token, user]);
+
+  const login = (newToken, newUser) => {
+    localStorage.setItem('token', newToken);
+    setToken(newToken);
+    setUser(newUser);
+    setIsLoading(false);
+  };
+
+  const logout = () => {
+    localStorage.removeItem('token');
+    setToken(null);
+    setUser(null);
+    setIsLoading(false);
+  };
+
+  return (
+    <AuthContext.Provider
+      value={{
+        user,
+        token,
+        isAuthenticated: Boolean(token && user),
+        isLoading,
+        login,
+        logout,
+      }}
+    >
+      {children}
+    </AuthContext.Provider>
+  );
 };
 
-
-
 export const useAuth = () => {
-    return useContext(AuthContext);
-    
-    
-}
+  return useContext(AuthContext);
+};
