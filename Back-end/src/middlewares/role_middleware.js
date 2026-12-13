@@ -1,7 +1,3 @@
- const  User =  require('../models/User.js');
-
-
-
 const role_middleware = (allowed_role) => {
     return (request, response, next) => {
 
