@@ -3,6 +3,7 @@ import ProtectedRoute from '../components/ProtectedRoute';
 import { useAuth } from '../context/AuthContext';
 import ClientDashboard from '../pages/ClientDashboard';
 import Login from '../pages/Login';
+import Register from '../pages/Register';
 import TechnicienDashboard from '../pages/TechnicienDashboard';
 import { ROLES, getDashboardPathByRole } from './roleRedirect';
 
@@ -24,6 +25,7 @@ function AppRoutes() {
   return (
     <Routes>
       <Route path="/login" element={<Login />} />
+      <Route path="/register" element={<Register />} />
 
       <Route element={<ProtectedRoute allowedRoles={[ROLES.CLIENT]} />}>
         <Route path="/client/dashboard" element={<ClientDashboard />} />
