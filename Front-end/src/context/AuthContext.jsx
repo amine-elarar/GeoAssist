@@ -1,66 +1,72 @@
 /* eslint-disable react-refresh/only-export-components */
 import { createContext, useContext, useEffect, useState } from 'react';
-import { getMeApi } from '../services/auth/api';
+import { useQueryClient } from '@tanstack/react-query';
+import { getMeApi } from '../services/api';
 
 export const AuthContext = createContext(null);
 
 export const AuthProvider = ({ children }) => {
+  const queryClient = useQueryClient();
   const [user, setUser] = useState(null);
-  const [token, setToken] = useState(() => localStorage.getItem('token'));
-  const [isLoading, setIsLoading] = useState(() => Boolean(localStorage.getItem('token')));
+  const [token, setToken] = useState(localStorage.getItem('token'));
+  const [isLoading, setIsLoading] = useState(Boolean(localStorage.getItem('token')));
 
   useEffect(() => {
-    let isMounted = true;
+    async function restoreSession() {
+      const savedToken = localStorage.getItem('token');
 
-    const restoreSession = async () => {
-      if (!token) {
-        if (isMounted) setIsLoading(false);
-        return;
-      }
-
-      if (user) {
-        if (isMounted) setIsLoading(false);
+      if (!savedToken) {
+        setIsLoading(false);
         return;
       }
 
       try {
         const data = await getMeApi();
-        const profile = data?.find_user;
+        const profile = data.find_user;
 
-        if (isMounted && profile) {
+        if (profile) {
           setUser({
             id: profile._id || profile.id,
             name: profile.name,
             email: profile.email,
             role: profile.role,
+            disponible: profile.disponible,
+            localisation: profile.localisation,
+            positionUpdatedAt: profile.positionUpdatedAt,
           });
+        } else {
+          localStorage.removeItem('token');
+          setToken(null);
         }
       } catch {
         localStorage.removeItem('token');
-        if (isMounted) {
-          setToken(null);
-          setUser(null);
-        }
+        setToken(null);
+        setUser(null);
       } finally {
-        if (isMounted) setIsLoading(false);
+        setIsLoading(false);
       }
-    };
+    }
 
     restoreSession();
-
-    return () => {
-      isMounted = false;
-    };
-  }, [token, user]);
+  }, []);
 
   const login = (newToken, newUser) => {
+    queryClient.clear();
     localStorage.setItem('token', newToken);
     setToken(newToken);
     setUser(newUser);
     setIsLoading(false);
   };
 
+  const updateUser = (updatedUser) => {
+    setUser((prev) => ({
+      ...prev,
+      ...updatedUser,
+    }));
+  };
+
   const logout = () => {
+    queryClient.clear();
     localStorage.removeItem('token');
     setToken(null);
     setUser(null);
@@ -75,6 +81,7 @@ export const AuthProvider = ({ children }) => {
         isAuthenticated: Boolean(token && user),
         isLoading,
         login,
+        updateUser,
         logout,
       }}
     >
