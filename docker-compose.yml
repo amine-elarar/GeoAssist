@@ -1,0 +1,20 @@
+services:
+  backend:
+    build:
+      context: ./Back-end
+    # MongoDB Atlas is external. The root .env supplies MONGO_URI, JWT_KEY and PORT.
+    env_file:
+      - .env
+    ports:
+      - "${PORT:-4090}:${PORT:-4090}"
+
+  frontend:
+    build:
+      context: ./Front-end
+      args:
+        # The browser uses this URL, so it must be a host URL, not "backend".
+        VITE_API_URL: "${VITE_API_URL:-http://localhost:4090/api}"
+    ports:
+      - "5173:80"
+    depends_on:
+      - backend
