@@ -1,13 +1,12 @@
 const Joi = require('joi');
 const Roles = require('../constances/roles.js');
-
-
+const validate_body = require('./validate_body.js');
 
 const register_schema = Joi.object({
     name: Joi.string().trim().required(),
     email: Joi.string().trim().email().required(),
-    password: Joi.string().required(),
-    role: Joi.string().valid(Roles.Client, Roles.Technicien).required()
+    password: Joi.string().min(6).required(),
+    role: Joi.string().valid(Roles.Client, Roles.Technicien).default(Roles.Client)
 }).required();
 
 const login_schema = Joi.object({
@@ -15,25 +14,7 @@ const login_schema = Joi.object({
     password: Joi.string().required()
 }).required();
 
-const validate_schema = (schema, request, response, next) => {
-    const { error, value } = schema.validate(request.body, { abortEarly: false });
-
-    if (error) {
-        return response.status(400).json({
-            success: false,
-            message: error.details[0].message,
-            errors: error.details.map((detail) => detail.message)
-        });
-    }
-
-    request.body = value;
-    return next();
-};
-
-const validate_register = (request, response, next) =>
-    validate_schema(register_schema, request, response, next);
-
-const validate_login = (request, response, next) =>
-    validate_schema(login_schema, request, response, next);
+const validate_register = validate_body(register_schema);
+const validate_login = validate_body(login_schema);
 
 module.exports = { validate_register, validate_login };
