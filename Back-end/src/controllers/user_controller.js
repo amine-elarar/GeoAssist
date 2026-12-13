@@ -1,66 +1,47 @@
-const User = require('../models/User.js');
 const bcrypt = require('bcrypt');
-const { request, response } = require('express');
 const jwt = require('jsonwebtoken');
+const User = require('../models/User');
+const Roles = require('../constances/roles');
 
-require('dotenv').config();
+const Register = async (req, res) => {
+    try {
+        const { name, email, password, role = Roles.Client } = req.body;
 
-const  Register =  async(request, response)=> 
-{
-    try 
-    {
-        const  {name, email, password , role} = request.body;
+        const existingUser = await User.findOne({ email });
+        if (existingUser) {
+            return res.status(409).json({ success: false, message: 'Email already exists' });
+        }
 
-        const  ckeck_email =  await  User.findOne({email});
-        if(ckeck_email)
-            return  response.status(409).json({message:"Email already exists"})
+        const passwordHash = await bcrypt.hash(password, 10);
+        const user = await User.create({ name, email, password: passwordHash, role });
 
-        const  password_hash =  await  bcrypt.hash(password, 10);
- 
-        const  user_nw  = await  User.create({
-            name, email ,  password:password_hash, role
-        })
-        return response.status(201).json({
-            success:true,
-            message:"User registered successfull",
-            user:
-            {
-                id: user_nw._id,
-                name: user_nw.name,
-                email:user_nw.email,
-                role:user_nw.role
+        return res.status(201).json({
+            success: true,
+            message: 'User registered successfull',
+            user: {
+                id: user._id,
+                name: user.name,
+                email: user.email,
+                role: user.role
             }
-        })
- 
-        
-    } catch (error)
-    {
+        });
+    } catch (error) {
+        if (error.code === 11000) {
+            return res.status(409).json({ success: false, message: 'Email already exists' });
+        }
         console.error(error);
-        response.json({success:false})
-        
-        
+        return res.status(500).json({ success: false, message: 'Server error' });
     }
+};
 
-}
+const Login = async (req, res) => {
+    try {
+        const { email, password } = req.body;
+        const user = await User.findOne({ email }).select('+password');
 
-
-const Login = async(request , response)=> 
-{
-    try
-    {
-        const {email,password} = request.body;
-        const  user = await User.findOne({email}) ;
-        if(!user)
-        {   
-            return response.status(404).json({message:"user not found "}); 
+        if (!user || !(await bcrypt.compare(password, user.password))) {
+            return res.status(401).json({ message: 'email or password invalid' });
         }
-
-        const check_password_ismatch  = await bcrypt.compare(password , user.password);
-        if(!check_password_ismatch)
-        {
-            return response.status(401).json({message:"email or password invalid"})
-        }
-        
 
         const token = jwt.sign(
             { id: user._id, role: user.role },
@@ -68,49 +49,37 @@ const Login = async(request , response)=>
             { expiresIn: '1d' }
         );
 
-        return response.status(200).json({
+        return res.status(200).json({
             success: true,
-            message: "Login successful",
-            token: token,
+            message: 'Login successful',
+            token,
             user: {
-            id: user._id,
-            name: user.name,
-            email: user.email,
-            role: user.role
+                id: user._id,
+                name: user.name,
+                email: user.email,
+                role: user.role,
+                disponible: user.disponible,
+                localisation: user.localisation,
+                positionUpdatedAt: user.positionUpdatedAt
             }
         });
-        
-
-
+    } catch (error) {
+        console.error(error);
+        return res.status(500).json({ success: false, message: 'Server error' });
     }
+};
 
-    catch(error) {
-    console.error(error);
-    return response.status(500).json({
-        success: false,
-        message: "Server error"
-    });
-}
-}
-
-
-const get_profile  = async(request, response)=>
-{
+const get_profile = async (req, res) => {
     try {
-        const  find_user = await User.findById(request.user.id).select('-password');
-        if(!find_user)
-            return  response.status(404).json({message:"user not found"});
+        const find_user = await User.findById(req.user.id).select('-password');
+        if (!find_user) {
+            return res.status(404).json({ message: 'user not found' });
+        }
 
-        return response.status(200).json({
-            success: true,
-            find_user
-        });
-        
-    } catch (error)
-    {
-     return response.status(500).json({
-            message: "Server error"
-        });   
+        return res.status(200).json({ success: true, find_user });
+    } catch (error) {
+        return res.status(500).json({ message: 'Server error' });
     }
-} 
-module.exports =  {Register , Login, get_profile}
+};
+
+module.exports = { Register, Login, get_profile };
