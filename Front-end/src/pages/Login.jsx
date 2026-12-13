@@ -1,8 +1,10 @@
 import { useState } from 'react';
-import { Navigate, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
+import { useMutation } from '@tanstack/react-query';
+import AuthAlert from '../components/AuthAlert';
 import AuthLayout from '../components/AuthLayout';
 import { useAuth } from '../context/AuthContext';
-import { useLoginMutation } from '../services/auth';
+import { loginApi } from '../services/api';
 import { getDashboardPathByRole } from '../routes/roleRedirect';
 import './Login.css';
 
@@ -10,14 +12,23 @@ const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 function Login() {
   const navigate = useNavigate();
-  const { isAuthenticated, isLoading, user } = useAuth();
-  const { mutateAsync, isPending } = useLoginMutation();
+  const location = useLocation();
+  const { isAuthenticated, isLoading, user, login } = useAuth();
+  const { mutateAsync, isPending } = useMutation({
+    mutationFn: loginApi,
+    onSuccess: ({ token, user: loggedUser }) => login(token, loggedUser),
+  });
+
+  const successMessage = location.state?.message || '';
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [fieldErrors, setFieldErrors] = useState({});
-  const [serverError, setServerError] = useState(null);
+
+  const [emailError, setEmailError] = useState('');
+  const [passwordError, setPasswordError] = useState('');
+  const [serverError, setServerError] = useState('');
+  const [serverDetails, setServerDetails] = useState([]);
 
   if (isLoading) {
     return <div className="session-loader">Vérification de la session...</div>;
@@ -27,29 +38,36 @@ function Login() {
     return <Navigate to={getDashboardPathByRole(user.role)} replace />;
   }
 
-  const validateFields = () => {
-    const errors = {};
+  const validateForm = () => {
+    let isValid = true;
     const trimmedEmail = email.trim();
 
     if (!trimmedEmail) {
-      errors.email = "L'adresse email est obligatoire.";
+      setEmailError("L'adresse email est obligatoire.");
+      isValid = false;
     } else if (!EMAIL_REGEX.test(trimmedEmail)) {
-      errors.email = 'Veuillez saisir une adresse email valide.';
+      setEmailError('Veuillez saisir une adresse email valide.');
+      isValid = false;
+    } else {
+      setEmailError('');
     }
 
     if (!password) {
-      errors.password = 'Le mot de passe est obligatoire.';
+      setPasswordError('Le mot de passe est obligatoire.');
+      isValid = false;
+    } else {
+      setPasswordError('');
     }
 
-    setFieldErrors(errors);
-    return Object.keys(errors).length === 0;
+    return isValid;
   };
 
   const handleSubmit = async (event) => {
     event.preventDefault();
-    setServerError(null);
+    setServerError('');
+    setServerDetails([]);
 
-    if (!validateFields()) {
+    if (!validateForm()) {
       return;
     }
 
@@ -62,18 +80,13 @@ function Login() {
       const targetPath = getDashboardPathByRole(data?.user?.role);
       navigate(targetPath, { replace: true });
     } catch (error) {
-      const responseData = error?.response?.data;
+      const responseData = error.response?.data;
 
       if (responseData) {
-        setServerError({
-          message: responseData.message || 'Échec de la connexion.',
-          details: Array.isArray(responseData.errors) ? responseData.errors : [],
-        });
+        setServerError(responseData.message || 'Échec de la connexion.');
+        setServerDetails(Array.isArray(responseData.errors) ? responseData.errors : []);
       } else {
-        setServerError({
-          message: 'Impossible de contacter le serveur Backend.',
-          details: [],
-        });
+        setServerError('Impossible de contacter le serveur Backend.');
       }
     }
   };
@@ -83,18 +96,13 @@ function Login() {
       title="Connexion"
       subtitle="Entrez vos identifiants pour continuer sur GeoAssist"
     >
-      {serverError && (
-        <div className="auth-alert" role="alert">
-          <div>{serverError.message}</div>
-          {serverError.details.length > 1 && (
-            <ul className="auth-alert-list">
-              {serverError.details.map((errMsg, index) => (
-                <li key={index}>{errMsg}</li>
-              ))}
-            </ul>
-          )}
+      {successMessage && (
+        <div className="auth-success" role="status">
+          {successMessage}
         </div>
       )}
+
+      <AuthAlert message={serverError} details={serverDetails} />
 
       <form onSubmit={handleSubmit} noValidate>
         <div className="form-group">
@@ -104,20 +112,16 @@ function Login() {
           <input
             id="email"
             type="email"
-            className={`form-input ${fieldErrors.email ? 'has-error' : ''}`}
+            className={`form-input ${emailError ? 'has-error' : ''}`}
             placeholder="exemple@geoassist.ma"
             value={email}
             onChange={(e) => {
               setEmail(e.target.value);
-              if (fieldErrors.email) {
-                setFieldErrors((prev) => ({ ...prev, email: '' }));
-              }
+              if (emailError) setEmailError('');
             }}
             autoComplete="email"
           />
-          {fieldErrors.email && (
-            <p className="field-error">{fieldErrors.email}</p>
-          )}
+          {emailError && <p className="field-error">{emailError}</p>}
         </div>
 
         <div className="form-group">
@@ -128,34 +132,34 @@ function Login() {
             <input
               id="password"
               type={showPassword ? 'text' : 'password'}
-              className={`form-input with-toggle ${fieldErrors.password ? 'has-error' : ''}`}
+              className={`form-input with-toggle ${passwordError ? 'has-error' : ''}`}
               placeholder="Votre mot de passe"
               value={password}
               onChange={(e) => {
                 setPassword(e.target.value);
-                if (fieldErrors.password) {
-                  setFieldErrors((prev) => ({ ...prev, password: '' }));
-                }
+                if (passwordError) setPasswordError('');
               }}
               autoComplete="current-password"
             />
             <button
               type="button"
               className="toggle-password"
-              onClick={() => setShowPassword((prev) => !prev)}
+              onClick={() => setShowPassword(!showPassword)}
             >
               {showPassword ? 'Masquer' : 'Afficher'}
             </button>
           </div>
-          {fieldErrors.password && (
-            <p className="field-error">{fieldErrors.password}</p>
-          )}
+          {passwordError && <p className="field-error">{passwordError}</p>}
         </div>
 
         <button type="submit" className="btn-primary" disabled={isPending}>
           {isPending ? 'Connexion en cours...' : 'Se connecter'}
         </button>
       </form>
+
+      <p className="auth-switch">
+        Pas encore de compte ? <Link to="/register">Créer un compte</Link>
+      </p>
     </AuthLayout>
   );
 }
