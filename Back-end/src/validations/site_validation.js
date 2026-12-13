@@ -1,30 +1,34 @@
 const Joi = require('joi');
+const validate_body = require('./validate_body.js');
+
+const localisation_schema = Joi.object({
+    type: Joi.string().valid('Point').required(),
+    coordinates: Joi.array()
+        .ordered(
+            Joi.number().min(-180).max(180).required(),
+            Joi.number().min(-90).max(90).required()
+        )
+        .length(2)
+        .required()
+});
 
 const site_schema = Joi.object({
     name: Joi.string().trim().required(),
     address: Joi.string().trim().required(),
     secteur: Joi.string().hex().length(24).required(),
-    localisation: Joi.object({
-        type: Joi.string().valid('Point').required(),
-        coordinates: Joi.array().items(Joi.number().required()).length(2).required()
-    }).required()
-    
+    localisation: localisation_schema.required()
 }).required();
 
-const validate_site = (request, response, next) => {
-    const { error, value } = site_schema.validate(request.body, { abortEarly: false });
+const site_update_schema = Joi.object({
+    name: Joi.string().trim(),
+    address: Joi.string().trim(),
+    secteur: Joi.string().hex().length(24),
+    localisation: localisation_schema
+})
+    .min(1)
+    .required();
 
-    if (error) 
-    {
-        return response.status(400).json({
-            success: false,
-            message: error.details[0].message,
-            errors: error.details.map((detail) => detail.message)
-        });
-    }
+const validate_site = validate_body(site_schema);
+const validate_site_update = validate_body(site_update_schema);
 
-    request.body = value;
-    return next();
-};
-
-module.exports = { validate_site };
+module.exports = { validate_site, validate_site_update };
