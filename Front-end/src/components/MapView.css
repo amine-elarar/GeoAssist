@@ -1,0 +1,9 @@
+.map-view {
+  width: 100%;
+  min-height: 260px;
+  border: 1px solid var(--border, #e5e7eb);
+  border-radius: 18px;
+  overflow: hidden;
+  position: relative;
+  z-index: 0;
+}
