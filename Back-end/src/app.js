@@ -1,28 +1,33 @@
-const   express =require('express');
-const  cors =  require('cors')
+const express = require('express');
+const cors = require('cors');
 
-// const  user_route = require('./routes/use_Route.js');
-const auth_route = require('./routes/auth_route.js');
-const secteur_route = require('./routes/secteur_route.js');
-const site_route = require('./routes/site_route.js');
+const app = express();
 
-const app =  express();
-
-
+const allowedOrigins = (process.env.FRONTEND_URL || 'http://localhost:5173')
+    .split(',')
+    .map((origin) => origin.trim());
 
 app.use(express.json());
-app.use(cors());
+app.use(cors({ origin: allowedOrigins }));
 
-// const  test_Route  =  require('./routes/testRoute.js');
-// app.use('/api',  test_Route);
-
-
-app.use('/api/auth', auth_route);
-app.use('/api/secteurs', secteur_route);
-app.use('/api/sites', site_route);
-
+app.use('/api/auth', require('./routes/auth_route'));
+app.use('/api/secteurs', require('./routes/secteur_route'));
+app.use('/api/sites', require('./routes/site_route'));
+app.use('/api/techniciens', require('./routes/technicien_route'));
+app.use('/api/interventions', require('./routes/intervention_route'));
+app.use('/api/statistiques', require('./routes/statistique_route'));
 
 app.get('/api/test', (req, res) => {
     res.send('Server works');
 });
-module.exports  = app;
+
+app.use((req, res) => {
+    res.status(404).json({ success: false, message: 'Route not found' });
+});
+
+app.use((err, req, res, next) => {
+    console.error('Unhandled Error:', err);
+    res.status(500).json({ success: false, message: 'Server error' });
+});
+
+module.exports = app;
