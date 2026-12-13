@@ -1,10 +1,8 @@
 const express = require('express');
+const { get_secteurs } = require('../controllers/secteur_controller');
 
-const { get_secteurs  } = require('../controllers/user_controller.js');
+const router = express.Router();
 
-const route = express.Router();
+router.get('/', get_secteurs);
 
-
-route.get('/', get_secteurs);
-
-module.exports = route;
+module.exports = router;
